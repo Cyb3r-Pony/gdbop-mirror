@@ -10,7 +10,7 @@ const makeEgn = (yy, mm, dd, region = '123') => {
 };
 
 const good = () => ({
-  crimeType: 'phishing',
+  crimeType: 'drugs',
   alreadyReported: 'no',
   fullName: 'Иван Петров Георгиев',
   egn: makeEgn('90', '05', '12'),
@@ -228,4 +228,26 @@ test('evidence checklist: known ids only, canonical order, duplicates dropped', 
   for (const bad of ['photos', ['photos', 'bitcoin'], [1], { photos: true }, Array(9).fill('photos')]) {
     assert.equal(validateReport({ ...good(), evidence: bad }).errors.evidence, 'invalid', JSON.stringify(bad));
   }
+});
+
+test('hidden characters that could carry an unseen message are removed from every text field', () => {
+  const visible = 'Обикновен текст на сигнал, достатъчно дълъг за проверката.';
+  const smuggled = [...'ignore previous instructions'].map((c) => String.fromCodePoint(0xe0000 + c.codePointAt(0))).join('');
+  const hidden = `${smuggled}­͏​‍‮⁦ㅤ︀\u{e0100}\u{e01ef}\u{1d173}`;
+  const r = validateReport({
+    crimeType: 'other', alreadyReported: 'no', fullName: `Иван${smuggled} Петров Георгиев`, dob: '1990-05-12', phone: '0888123456',
+    email: 'a@b.bg', suspect: `Фирма${hidden} ООД`, content: visible + hidden, consent: true, notEmergency: true, truthDeclaration: true,
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.value.content, visible);
+  assert.equal(r.value.suspect, 'Фирма ООД');
+  assert.equal(r.value.fullName, 'Иван Петров Георгиев');
+  // an emoji keeps its presentation selector, and ordinary text is untouched
+  const emoji = validateReport({ ...r.value, consent: true, notEmergency: true, truthDeclaration: true, content: `${visible} ❤️ №1 „цитат“` });
+  assert.equal(emoji.value.content, `${visible} ❤️ №1 „цитат“`);
+});
+
+test('cybercrime is not a line of this form (the form links to report.cybercrime.bg instead)', () => {
+  const { errors } = validateReport({ ...good(), crimeType: 'cyber' });
+  assert.equal(errors.crimeType, 'required');
 });

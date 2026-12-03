@@ -21,8 +21,7 @@ const maintenance = () =>
 
 export const route = (request, env, deps) => {
   const { pathname } = new URL(request.url);
-  // signed download links and the scanner's callback keep working in maintenance mode
-  if (env.MAINTENANCE === 'true' && !pathname.startsWith('/api/file/') && pathname !== '/api/scan-result') return maintenance();
+  if (env.MAINTENANCE === 'true' && !pathname.startsWith('/api/file/')) return maintenance();
   if (pathname.startsWith('/api/')) return handleRequest(request, env, deps);
   return env.ASSETS.fetch(request);
 };

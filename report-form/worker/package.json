@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "example.bg: the report form (static assets) plus the Worker behind it that validates the report, checks Turnstile and emails it.",
+  "description": "report.gdbop.bg: the report form (static assets) plus the Worker behind it that validates the report, checks Turnstile and emails it.",
   "scripts": {
     "test": "node --test 'test/*.test.mjs'",
     "assets": "node ../build.mjs && node build-assets.mjs",

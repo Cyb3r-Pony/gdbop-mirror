@@ -198,6 +198,30 @@ export const buildModel = async (loaded, { kind, q, depth, encKey, cutoff, seeds
 
 // --- outputs -------------------------------------------------------------------
 
+// A marker in rejected/: a JSON record, or one word from before the record existed.
+export const parseMarker = (text) => {
+  try {
+    const m = JSON.parse(text);
+    if (m && typeof m === 'object') return m;
+  } catch { /* an older marker */ }
+  return { reason: String(text).trim() };
+};
+
+const REJECT_REASONS = { infected: 'зловреден файл', invalid: 'не е валидно изображение', too_large: 'над допустимия размер' };
+
+export const renderRejected = (id, files) => {
+  if (!files.length) return `Сигнал ${id}: няма отхвърлени файлове.`;
+  const out = [`Сигнал ${id}: отхвърлени файлове: ${files.length}`];
+  for (const { name, marker: m } of files) {
+    const how = m.source === 'clamav' ? `ClamAV: ${m.signature || 'без име'}` : m.source === 'virustotal' ? `VirusTotal: ${m.detections} антивируса` : '';
+    out.push('', name, `  Причина:   ${REJECT_REASONS[m.reason] ?? m.reason}${how ? ` (${how})` : ''}`);
+    if (m.sha256) out.push(`  SHA-256:   ${m.sha256}`);
+    if (m.size !== undefined) out.push(`  Размер:    ${Math.round(m.size / 1024)} KB, ${m.type}`);
+    if (m.scanned_at) out.push(`  Проверен:  ${m.scanned_at}`);
+  }
+  return out.join('\n');
+};
+
 const KIND_TITLES = { find: 'идентификатор', top: 'най-подавани', report: 'сигнал', name: 'подател (имена)', phone: 'подател (телефон)', email: 'подател (имейл)' };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const day = (iso) => (iso ? iso.slice(0, 10) : '');

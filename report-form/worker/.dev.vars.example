@@ -2,7 +2,7 @@
 # never put real secrets in this example file.
 ALLOWED_ORIGINS=http://localhost:8787
 PUBLIC_BASE_URL=http://localhost:8787
-REPORT_FROM=reports@example.bg
+REPORT_FROM=reports@gdbop.bg
 REPORT_TO=inbox@example.org
 # Turnstile's published always-pass test secret (pairs with site key 1x00000000000000000000AA)
 TURNSTILE_SECRET=1x0000000000000000000000000000000AA

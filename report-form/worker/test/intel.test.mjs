@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mailPart } from './mail.mjs';
 import { handleRequest } from '../src/handler.js';
 import { extractIndicators, normalizeName, seal, unseal, purgeExpired } from '../src/intel.js';
 import { makeD1 } from './d1.mjs';
 
-const ORIGIN = 'https://example.bg';
+const ORIGIN = 'https://report.gdbop.bg';
 const egn = (() => {
   const base = '900512123';
   const w = [2, 4, 8, 5, 10, 9, 7, 3, 6];
@@ -12,7 +13,7 @@ const egn = (() => {
 })();
 
 const body = (over = {}) => ({
-  crimeType: 'investment',
+  crimeType: 'corruption',
   alreadyReported: 'no',
   fullName: 'Иван Петров Георгиев',
   egn,
@@ -34,7 +35,7 @@ const makeEnv = (over = {}) => {
   const env = {
     ALLOWED_ORIGINS: ORIGIN,
     PUBLIC_BASE_URL: ORIGIN,
-    REPORT_FROM: 'reports@example.bg',
+    REPORT_FROM: 'reports@gdbop.bg',
     REPORT_TO: 'inbox@example.org',
     TURNSTILE_SECRET: 's',
     SEND_EMAIL: { send: async (m) => { sent.push(m); } },
@@ -51,7 +52,7 @@ const makeEnv = (over = {}) => {
 let clock = new Date('2026-10-26T10:00:00Z');
 const deps = (extra = {}) => ({
   EmailMessage: class { constructor(from, to, raw) { Object.assign(this, { from, to, raw }); } },
-  fetchFn: async () => new Response(JSON.stringify({ success: true, hostname: 'example.bg' })),
+  fetchFn: async () => new Response(JSON.stringify({ success: true, hostname: 'report.gdbop.bg' })),
   now: () => clock,
   ...extra,
 });
@@ -67,7 +68,7 @@ const submit = (env, payload, d = deps()) =>
     d,
   );
 
-const emailText = (msg) => Buffer.from(msg.raw.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+const emailText = (msg) => mailPart(msg.raw);
 
 // --- extraction ------------------------------------------------------------------
 
@@ -99,7 +100,7 @@ test('extracts identifiers of every kind, normalised, without the reporter\'s ow
 });
 
 test('a shared platform without a path, and mail providers, are not identifiers', async () => {
-  assert.deepEqual(await extractIndicators(['https://facebook.com/ и gmail.com, www.abv.bg/x, example.bg']), []);
+  assert.deepEqual(await extractIndicators(['https://facebook.com/ и gmail.com, www.abv.bg/x, report.gdbop.bg']), []);
 });
 
 test('names match across Cyrillic/Latin, case, spacing and hyphens', () => {

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="bg">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Подай сигнал — ГДБОП</title>
+    <meta name="description" content="Подайте сигнал до Главна дирекция „Борба с организираната престъпност“ — МВР.">
+    <!-- CSP and the other security headers are real HTTP headers, see _headers.
+         No analytics on this page on purpose: it collects personal data. -->
+    <meta name="referrer" content="no-referrer">
+
+    <link rel="icon" href="images/favicon.png" />
+
+    <!-- Tailwind CSS (precompiled at build time, see build.mjs) -->
+    <link href="assets/css/tailwind.min.css" rel="stylesheet">
+
+    <!-- Fonts (self-hosted) -->
+    <link href="assets/css/montserrat.css" rel="stylesheet">
+</head>
+
+<body
+    class="page-bg text-slate-50 font-sans antialiased overflow-x-hidden selection:bg-gdbop-blue selection:text-slate-950 flex flex-col min-h-screen">
+    <div style="background:#ffc83d;color:#0b2350;font:600 13px/1.4 Montserrat,system-ui,sans-serif;text-align:center;padding:7px 12px">Демо версия на report.gdbop.bg – сигналите не се изпращат никъде. / Demo of report.gdbop.bg – nothing is sent.</div>
+    <div id="root" class="flex flex-col flex-grow"></div>
+
+    <script src="assets/js/demo.js"></script>
+    <script src="assets/js/dist/report.bundle.js" defer></script>
+</body>
+
+</html>

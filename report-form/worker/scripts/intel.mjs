@@ -12,7 +12,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { runSearch, renderTables, renderCsv, renderHtml, UserError } from './intel-lib.mjs';
+import { runSearch, renderTables, renderCsv, renderHtml, renderRejected, parseMarker, UserError } from './intel-lib.mjs';
+import { REPORT_ID_RE } from '../src/files.js';
 import { fromB64url, DEFAULT_RETENTION_DAYS } from '../src/intel.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -26,6 +27,7 @@ const USAGE = `Търсене във връзките между сигнали�
   node scripts/intel.mjs phone  <телефон>    подател
   node scripts/intel.mjs email  <имейл>      подател
   node scripts/intel.mjs top    [--days 30]  идентификатори, подадени поне 2 пъти
+  node scripts/intel.mjs rejected <номер>    отхвърлените файлове на сигнал: причина, сигнатура, SHA-256
 
 Опции:
   --depth N        1 = намерените сигнали; 2 = и сигналите, които споделят идентификатор с тях;
@@ -58,7 +60,8 @@ const readConfig = (file) => {
   try { text = readFileSync(file, 'utf8'); } catch { /* defaults */ }
   const days = text.match(/^REPORTER_RETENTION_DAYS\s*=\s*"(\d+)"/m);
   const db = text.match(/^database_name\s*=\s*"([^"]+)"/m);
-  return { retentionDays: days ? Number(days[1]) : DEFAULT_RETENTION_DAYS, db: db ? db[1] : 'report-intel' };
+  const bucket = text.match(/^bucket_name\s*=\s*"([^"]+)"/m);
+  return { retentionDays: days ? Number(days[1]) : DEFAULT_RETENTION_DAYS, db: db ? db[1] : 'report-intel', bucket: bucket ? bucket[1] : '' };
 };
 
 // Reads a line without echoing it (falls back to a plain line when not a terminal).
@@ -121,6 +124,29 @@ const wranglerExec = ({ db, local, persistTo, config }) => (sql) => {
   return out[0].results ?? [];
 };
 
+// wrangler has no command to list objects, so the list comes from the Cloudflare
+// API with the operator's own login. The token stays in memory and is never printed.
+const listRejected = async (bucket, id) => {
+  const bin = path.join(workerDir, 'node_modules', '.bin', 'wrangler');
+  const run = (...args) => spawnSync(bin, args, { cwd: workerDir, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  const who = run('whoami', '--json');
+  const auth = run('auth', 'token', '--json');
+  if (who.status !== 0 || auth.status !== 0) throw new UserError('Не сте влезли в Cloudflare: npx wrangler login');
+  const account = JSON.parse(who.stdout).accounts?.[0]?.id;
+  const { token } = JSON.parse(auth.stdout);
+  const prefix = `rejected/${id}/`;
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets/${bucket}/objects?prefix=${encodeURIComponent(prefix)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.success) throw new UserError(`Списъкът от R2 не можа да се прочете (${res.status}).`);
+  return body.result.map((o) => {
+    const got = run('r2', 'object', 'get', `${bucket}/${o.key}`, '--remote', '--pipe');
+    if (got.status !== 0) throw new UserError(`Маркерът ${o.key} не можа да се прочете.`);
+    return { name: o.key.slice(prefix.length), marker: parseMarker(got.stdout) };
+  });
+};
+
 const writePrivate = (file, content) => {
   try {
     writeFileSync(file, content, { flag: 'wx', mode: 0o600 });
@@ -137,6 +163,13 @@ const main = async () => {
     return;
   }
   const q = args.join(' ').trim();
+  if (kind === 'rejected') {
+    const id = q.toUpperCase();
+    if (!REPORT_ID_RE.test(id)) throw new UserError('Невалиден номер на сигнал (очаква се MVR-GDBOP-ГГГГММДД-XXXXX).');
+    const { bucket } = readConfig(flags.config ? path.resolve(flags.config) : path.join(workerDir, 'wrangler.toml'));
+    console.log(renderRejected(id, await listRejected(bucket, id)));
+    return;
+  }
   if (kind !== 'top' && !q) throw new UserError(`Липсва стойност за търсене.\n\n${USAGE}`);
   const depth = flags.depth ? Number(flags.depth) : ['find', 'top'].includes(kind) ? 1 : 2;
   if (!Number.isInteger(depth) || depth < 1 || depth > 3) throw new UserError('--depth е 1, 2 или 3.');

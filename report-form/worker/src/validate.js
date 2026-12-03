@@ -7,9 +7,14 @@ import { CRIME_TYPES, CHANNELS, CURRENCIES, EVIDENCE, LIMITS, ids } from './sche
 
 // --- text normalisation ----------------------------------------------------
 
-// C0/C1 controls (except \t \n), zero-width chars and bidi overrides/isolates
-// (used for "RTLO" filename/URL spoofing and to hide text from reviewers).
-const INVISIBLE = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F​-‏‪-‮⁠-⁩﻿]/g;
+// Characters a reader does not see: C0/C1 controls (except \t \n), soft hyphen,
+// zero-width chars, bidi overrides/isolates (used for "RTLO" filename/URL
+// spoofing and to hide text from reviewers), invisible fillers, and the Unicode
+// "tag" block and variation selectors, which can carry a whole hidden message
+// that a person cannot see but software (e.g. an AI assistant summarising the
+// email) reads. U+FE0F is kept: it only selects the emoji form of a character.
+const INVISIBLE =
+  /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0E\uFEFF\uFFA0\uFFF9-\uFFFB\u{1D173}-\u{1D17A}\u{E0000}-\u{E0FFF}]/gu;
 
 const clean = (v, { multiline = false } = {}) => {
   if (typeof v !== 'string') return '';
@@ -218,20 +223,8 @@ export const validateReport = (raw) => {
     v.lossCurrency = '';
   }
 
-  // Perpetrator identifiers: a list (one site / phone / IBAN / profile each),
-  // or the older single text field. Single-line, deduplicated, limited.
-  const rawSuspects = Array.isArray(raw.suspects) ? raw.suspects : (raw.suspect !== undefined && raw.suspect !== null ? [raw.suspect] : []);
-  v.suspects = [];
-  if (rawSuspects.length > LIMITS.suspects) errors.suspect = 'too_many';
-  for (const item of rawSuspects.slice(0, LIMITS.suspects)) {
-    if (typeof item !== 'string') { errors.suspect = 'invalid'; break; }
-    const one = clean(item);
-    if (!one) continue;
-    if (one.length > LIMITS.suspect) { errors.suspect = 'too_long'; break; }
-    if (looksDangerous(one)) { errors.suspect = 'dangerous'; break; }
-    if (!v.suspects.includes(one)) v.suspects.push(one);
-  }
-  v.suspect = v.suspects.join(' ; ');
+  v.suspect = single('suspect');
+  if (v.suspect.length > LIMITS.suspect) errors.suspect = 'too_long';
 
   // already reported to an MVR unit? explicit yes/no is mandatory
   v.alreadyReported = str('alreadyReported');

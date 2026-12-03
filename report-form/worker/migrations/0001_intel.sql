@@ -4,7 +4,7 @@
 -- sealed copy for display). The report text itself is never stored: the email
 -- stays the record of the report.
 --
--- Apply with: npx wrangler d1 migrations apply report-intel --remote
+-- Apply with: npx wrangler d1 migrations apply gdbop-report-intel --remote
 
 CREATE TABLE reports (
   id TEXT PRIMARY KEY,                 -- MVR-GDBOP-YYYYMMDD-XXXXX

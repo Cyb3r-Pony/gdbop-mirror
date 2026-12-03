@@ -2,10 +2,32 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  ::selection { background: #ffc83d; color: #0b2350; }
-  ::-webkit-scrollbar { width: 9px; }
+/* Look of gdbop.bg: navy background with a soft light, gold accents. */
+@layer components {
+  ::-webkit-scrollbar { width: 8px; }
   ::-webkit-scrollbar-track { background: #0b2350; }
-  ::-webkit-scrollbar-thumb { background: #ffc83d; border-radius: 5px; }
-  input[type='date']::-webkit-calendar-picker-indicator { filter: invert(1) opacity(.7); }
+  ::-webkit-scrollbar-thumb { background: #ffc83d; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #ffdd6b; }
+
+  .page-bg {
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(79, 140, 255, 0.22), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(255, 200, 61, 0.08), transparent 60%),
+      #103166;
+  }
+
+  .glass-panel {
+    background: rgba(11, 35, 80, 0.72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 200, 61, 0.25);
+  }
+
+  .flag {
+    display: inline-block; width: 18px; height: 12px; border-radius: 2px; vertical-align: -1px;
+    background: linear-gradient(180deg, #fff 33%, #00966e 33% 66%, #d62612 66%);
+  }
+
+  .kicker { letter-spacing: .18em; }
+  .gold-rule { height: 3px; width: 64px; background: linear-gradient(90deg, #ffc83d, #ffdd6b); border-radius: 2px; }
 }

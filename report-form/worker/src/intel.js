@@ -151,7 +151,7 @@ const SHARED_HOSTS = new Set([
 ]);
 // Mentioned in passing (mail providers, this service, the police): never an indicator.
 const IGNORED_DOMAINS = [
-  'example.bg', 'mvr.bg', 'gdbop.bg', 'gmail.com', 'googlemail.com', 'abv.bg', 'mail.bg', 'dir.bg', 'yahoo.com',
+  'cybercrime.bg', 'mvr.bg', 'gdbop.bg', 'gmail.com', 'googlemail.com', 'abv.bg', 'mail.bg', 'dir.bg', 'yahoo.com',
   'outlook.com', 'hotmail.com', 'live.com', 'icloud.com', 'me.com', 'proton.me', 'protonmail.com',
 ];
 const ignoredDomain = (host) => IGNORED_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));

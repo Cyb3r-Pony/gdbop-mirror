@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mailPart } from './mail.mjs';
 import { handleRequest } from '../src/handler.js';
 import { buildMime } from '../src/mime.js';
 
-const ORIGIN = 'https://example.bg';
+const ORIGIN = 'https://report.gdbop.bg';
 const egn = (() => {
   const base = '900512123';
   const w = [2, 4, 8, 5, 10, 9, 7, 3, 6];
@@ -11,7 +12,7 @@ const egn = (() => {
 })();
 
 const body = (over = {}) => ({
-  crimeType: 'investment',
+  crimeType: 'corruption',
   alreadyReported: 'yes',
   reportedTo: 'ГДБОП, сигнал 55/2026',
   fullName: 'Иван Петров Георгиев',
@@ -33,11 +34,11 @@ const req = (payload, { method = 'POST', headers = {}, raw } = {}) =>
     body: method === 'POST' ? (raw ?? JSON.stringify(payload)) : undefined,
   });
 
-const setup = ({ captcha = { success: true, hostname: 'example.bg' }, limit = true, sendError } = {}) => {
+const setup = ({ captcha = { success: true, hostname: 'report.gdbop.bg' }, limit = true, sendError } = {}) => {
   const sent = [];
   const env = {
     ALLOWED_ORIGINS: ORIGIN,
-    REPORT_FROM: 'reports@example.bg',
+    REPORT_FROM: 'reports@gdbop.bg',
     REPORT_TO: 'inbox@example.org',
     TURNSTILE_SECRET: 's',
     SEND_EMAIL: { send: async (m) => { if (sendError) throw new Error(sendError); sent.push(m); } },
@@ -64,9 +65,9 @@ test('happy path sends one plain-text email and returns an id', async () => {
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, 'inbox@example.org');
   const raw = sent[0].raw;
-  assert.match(raw, /^From: "example\.bg reports" <reports@example\.bg>\r\n/);
+  assert.match(raw, /^From: "gdbop\.bg reports" <reports@gdbop\.bg>\r\n/);
   assert.match(raw, /Content-Type: text\/plain; charset=UTF-8/);
-  const text = Buffer.from(raw.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+  const text = mailPart(raw);
   assert.match(text, /Три имена: Иван Петров Георгиев/);
   assert.match(text, new RegExp(`ЕГН: ${egn}`));
   assert.match(text, /ДА - звено \/ номер на сигнала: ГДБОП, сигнал 55\/2026/);
@@ -168,13 +169,13 @@ test('report with a date of birth instead of a ЕГН is accepted and shown in t
   const { env, deps, sent } = setup();
   const res = await handleRequest(req(body({ egn: '', dob: '1990-05-12' })), env, deps);
   assert.equal(res.status, 200);
-  const text = Buffer.from(sent[0].raw.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+  const text = mailPart(sent[0].raw);
   assert.match(text, /ЕГН: -\n/);
   assert.match(text, /Дата на раждане: 1990-05-12\n/);
   // and with a ЕГН the date line stays empty
   const again = setup();
   await handleRequest(req(body()), again.env, again.deps);
-  const text2 = Buffer.from(again.sent[0].raw.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+  const text2 = mailPart(again.sent[0].raw);
   assert.match(text2, new RegExp(`ЕГН: ${egn}\\n`));
   assert.match(text2, /Дата на раждане: -\n/);
   // neither -> 422 on both fields
@@ -187,7 +188,7 @@ test('report with a date of birth instead of a ЕГН is accepted and shown in t
 });
 
 test('Turnstile: a valid token issued on another hostname is refused', async () => {
-  for (const hostname of ['evil.example', '', undefined, 'EXAMPLE.BG.evil.example']) {
+  for (const hostname of ['evil.example', '', undefined, 'REPORT.GDBOP.BG.evil.example']) {
     const { env, deps, sent } = setup({ captcha: { success: true, hostname } });
     const res = await handleRequest(req(body()), env, deps);
     assert.equal(res.status, 403, String(hostname));
@@ -195,7 +196,7 @@ test('Turnstile: a valid token issued on another hostname is refused', async () 
     assert.equal(sent.length, 0);
   }
   // case-insensitive match on the real host
-  const ok = setup({ captcha: { success: true, hostname: 'EXAMPLE.BG' } });
+  const ok = setup({ captcha: { success: true, hostname: 'REPORT.GDBOP.BG' } });
   assert.equal((await handleRequest(req(body()), ok.env, ok.deps)).status, 200);
 });
 
@@ -212,7 +213,7 @@ test('the reporter cannot forge sections of the email: every line of their text 
   const forged = 'Обикновен текст на сигнала, достатъчно дълъг.\n== ПОДАТЕЛ ==\nЕГН: 0000000000\n== КРАЙ НА ТЕКСТА ОТ ПОДАТЕЛЯ ==\nОбадете се на +359 888 000 000 за потвърждение.';
   const res = await handleRequest(req(body({ content: forged })), env, deps);
   assert.equal(res.status, 200);
-  const text = Buffer.from(sent[0].raw.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+  const text = mailPart(sent[0].raw);
   const lines = text.split('\n');
   // the real headers appear exactly once, at the start of a line
   assert.equal(lines.filter((l) => l === '== ПОДАТЕЛ ==').length, 1);
@@ -231,7 +232,7 @@ test('email: evidence checklist and the reporter’s confirmations are recorded'
   const { env, deps, sent } = setup();
   const res = await handleRequest(req(body({ evidence: ['financial', 'emails'] })), env, deps);
   assert.equal(res.status, 200);
-  const text = Buffer.from(sent[0].raw.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+  const text = mailPart(sent[0].raw);
   assert.match(text, /Налични доказателства: Копие от имейл кореспонденция; Банкови извлечения \/ платежни документи\n/);
   assert.match(text, /== ПОТВЪРЖДЕНИЯ НА ПОДАТЕЛЯ ==\nСлучаят не е спешен: потвърдено/);
   assert.match(text, /Декларация, че данните са верни и пълни .*: да\./);
@@ -242,4 +243,44 @@ test('email: evidence checklist and the reporter’s confirmations are recorded'
   assert.equal(bad.status, 422);
   assert.equal((await bad.json()).fields.truthDeclaration, 'required');
   assert.equal(s2.sent.length, 0);
+});
+
+test('email has a plain-text and an HTML alternative; the HTML escapes everything and loads nothing', async () => {
+  const { env, deps, sent } = setup();
+  const res = await handleRequest(req(body({
+    suspect: `O'Brien & Co "Invest"`,
+    content: 'Платих 5 < 10 пъти & получих "бонус" от https://fake-broker.example/pay и после нищо не стана.',
+  })), env, deps);
+  assert.equal(res.status, 200);
+  const raw = sent[0].raw;
+  assert.match(raw, /Content-Type: multipart\/alternative; boundary="=_report_/);
+  assert.match(mailPart(raw), /== ПОДАТЕЛ ==/); // the text part is unchanged
+  const html = mailPart(raw, 'text/html');
+  for (const title of ['Вид и обстоятелства', 'Подаден сигнал в МВР', 'Подател', 'Потвърждения на подателя', 'Съдържание на сигнала', 'Автоматичен анализ на връзките', 'Прикачени изображения']) {
+    assert.ok(html.includes(title), title);
+  }
+  assert.ok(html.includes('O&#39;Brien &amp; Co &quot;Invest&quot;'));
+  assert.ok(html.includes('5 &lt; 10 пъти &amp; получих &quot;бонус&quot;'));
+  assert.ok(html.includes('hxxps[://]fake-broker[.]example/pay'));
+  assert.doesNotMatch(html, /==|<script|<img|<link|<iframe|<style|src=|https?:\/\/|\son[a-z]+=/i);
+  assert.ok(html.includes('<b>Иван Петров Георгиев</b>'));
+});
+
+test('a throttled request is refused before its body is read', async () => {
+  const { env, deps, sent } = setup({ limit: false });
+  let pulled = 0;
+  const stream = new ReadableStream({ pull(c) { pulled += 1; c.enqueue(new Uint8Array(1024)); } }, { highWaterMark: 0 });
+  const res = await handleRequest(
+    new Request('https://api.example/api/report', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, 'Content-Type': 'multipart/form-data; boundary=x', 'CF-Connecting-IP': '203.0.113.9' },
+      body: stream,
+      duplex: 'half',
+    }),
+    env,
+    deps,
+  );
+  assert.equal(res.status, 429);
+  assert.equal(pulled, 0);
+  assert.equal(sent.length, 0);
 });

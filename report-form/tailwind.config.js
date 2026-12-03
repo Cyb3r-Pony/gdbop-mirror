@@ -1,38 +1,26 @@
 /** @type {import('tailwindcss').Config} */
-// gdbop.bg design: the "slate" scale is remapped to the site's navy tones and
-// the accent ("gdbop-blue", kept as the class name) is the site's gold, so the
-// form components need no class changes. Square corners as on gdbop.bg.
+// Colours of gdbop.bg: navy backgrounds (--navy-950 … --navy-600), gold accent
+// (--gold #ffc83d), light text. `slate` is remapped to the navy scale so the
+// form keeps its classes; `gdbop-blue` is the accent (gold here).
 export default {
   content: ['./src/**/*.{jsx,js}', './worker/site/*.html'],
   theme: {
     extend: {
       fontFamily: {
         sans: ['Montserrat', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        // the form itself: the platform UI face (SF on Apple devices), as in iOS
-        ios: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"Segoe UI Variable Text"', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'Arial', 'sans-serif'],
-      },
-      keyframes: {
-        pop: { '0%': { transform: 'scale(.4)', opacity: '0' }, '100%': { transform: 'scale(1)', opacity: '1' } },
       },
       colors: {
         slate: {
-          50: '#f8fbff', 100: '#f1f6ff', 200: '#dbe5f6', 300: '#c3d2ec', 400: '#9fb3d6',
-          500: '#7489b3', 600: '#2f5a9e', 700: '#21529c', 800: '#1a417f', 900: '#103166', 950: '#0b2350',
+          50: '#f1f6ff', 100: '#e8effc', 200: '#c3d2ec', 300: '#a8bde3', 400: '#8ea6d3',
+          500: '#6f89bb', 600: '#3e64a6', 700: '#2b5294', 800: '#1a417f', 900: '#123873', 950: '#0b2350',
         },
-        'gdbop-blue': '#ffc83d', // gold accent (var(--gold) on gdbop.bg)
+        'gdbop-blue': '#ffc83d',
         'gdbop-gold-light': '#ffdd6b',
-        'gdbop-dark': '#103166', // page background (var(--navy-900))
+        'gdbop-dark': '#103166',
+        'gdbop-navy': '#0b2350',
         'police-blue': '#4f8cff',
-        'police-red': '#ffc83d', // required-field asterisk in gold, as on the site
-        // iOS-style grouped surfaces on the gdbop navy
-        'ios-sheet': '#0c2756',
-        'ios-cell': '#15386f',
-        'ios-cell2': '#2a5194',
-        'ios-text': '#f3f6fc',
-        'ios-label': '#9db0d3',
-        'ios-red': '#ff6b6b',
+        'police-red': '#ff6b5e',
       },
-      borderRadius: { sm: '1px', DEFAULT: '2px', md: '2px', lg: '2px', xl: '3px', '2xl': '4px' },
     },
   },
   plugins: [],

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { route } from '../src/router.js';
 
-const ORIGIN = 'https://example.bg';
+const ORIGIN = 'https://report.gdbop.bg';
 
 const setup = (extra = {}) => {
   const seen = [];

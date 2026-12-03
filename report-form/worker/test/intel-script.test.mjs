@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { handleRequest } from '../src/handler.js';
-import { runSearch, renderTables, renderCsv, renderHtml, lit, UserError } from '../scripts/intel-lib.mjs';
+import { runSearch, renderTables, renderCsv, renderHtml, renderRejected, parseMarker, lit, UserError } from '../scripts/intel-lib.mjs';
 import { makeD1 } from './d1.mjs';
 
-const ORIGIN = 'https://example.bg';
+const ORIGIN = 'https://report.gdbop.bg';
 const ENC = new Uint8Array(32).fill(7);
 const HMAC = 'h'.repeat(40);
 const egn = (() => {
@@ -15,7 +15,7 @@ const egn = (() => {
 })();
 
 const body = (over = {}) => ({
-  crimeType: 'investment', alreadyReported: 'no', fullName: 'Иван Петров Георгиев', egn, phone: '0888123456',
+  crimeType: 'corruption', alreadyReported: 'no', fullName: 'Иван Петров Георгиев', egn, phone: '0888123456',
   email: 'ivan@example.com', suspect: 'сайт crypto-profit.pro, IBAN BG80 BNBG 9661 1020 3456 78',
   content: 'Платих на https://www.scam-invest.com/pay и повече не ми отговарят от платформата.',
   consent: true, notEmergency: true, truthDeclaration: true, captchaToken: 'tok', ...over,
@@ -25,7 +25,7 @@ const body = (over = {}) => ({
 const seeded = async ({ retention = '30' } = {}) => {
   const db = makeD1();
   const env = {
-    ALLOWED_ORIGINS: ORIGIN, PUBLIC_BASE_URL: ORIGIN, REPORT_FROM: 'r@example.bg', REPORT_TO: 'i@example.org', TURNSTILE_SECRET: 's',
+    ALLOWED_ORIGINS: ORIGIN, PUBLIC_BASE_URL: ORIGIN, REPORT_FROM: 'reports@gdbop.bg', REPORT_TO: 'i@example.org', TURNSTILE_SECRET: 's',
     SEND_EMAIL: { send: async () => {} }, INTEL_ENABLED: 'true', INTEL_DB: db, INTEL_HMAC_KEY: HMAC,
     INTEL_ENC_KEY: Buffer.from(ENC).toString('base64'), REPORTER_RETENTION_DAYS: retention,
   };
@@ -34,7 +34,7 @@ const seeded = async ({ retention = '30' } = {}) => {
     env,
     {
       EmailMessage: class { constructor(f, t, r) { Object.assign(this, { f, t, r }); } },
-      fetchFn: async () => new Response(JSON.stringify({ success: true, hostname: 'example.bg' })),
+      fetchFn: async () => new Response(JSON.stringify({ success: true, hostname: 'report.gdbop.bg' })),
       now: () => new Date(iso),
     },
   ).then((r) => r.json()).then((j) => j.id);
@@ -143,4 +143,19 @@ test('HTML: offline, CSP hashes match the inline code, report data cannot close 
   assert.ok(csp.includes(`'sha256-${sha(js)}'`));
   assert.equal((html.match(/<\/script>/g) || []).length, 2);
   assert.doesNotMatch(html.replace('http://www.w3.org/2000/svg', ''), /https?:\/\//);
+});
+
+test('rejected files: the record is shown, and an older one-word marker still reads', () => {
+  const id = 'MVR-GDBOP-20261030-ABCDE';
+  assert.match(renderRejected(id, []), /няма отхвърлени файлове/);
+  const text = renderRejected(id, [
+    { name: 'a.png', marker: parseMarker('{"reason":"infected","source":"clamav","signature":"Win.Test.EICAR_HDB-1","sha256":"abc","size":2048,"type":"png","scanned_at":"2026-10-30T10:15:00Z"}') },
+    { name: 'b.png', marker: parseMarker('{"reason":"infected","source":"virustotal","detections":5,"sha256":"def","size":1024,"type":"jpg"}') },
+    { name: 'c.png', marker: parseMarker('invalid') },
+  ]);
+  assert.match(text, /отхвърлени файлове: 3/);
+  assert.match(text, /зловреден файл \(ClamAV: Win\.Test\.EICAR_HDB-1\)/);
+  assert.match(text, /SHA-256: {3}abc/);
+  assert.match(text, /зловреден файл \(VirusTotal: 5 антивируса\)/);
+  assert.match(text, /c\.png\n {2}Причина: {3}не е валидно изображение$/);
 });

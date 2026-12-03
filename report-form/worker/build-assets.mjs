@@ -1,4 +1,4 @@
-// Assembles ./public, the static files Cloudflare serves at example.bg.
+// Assembles ./public, the static files Cloudflare serves at report.gdbop.bg.
 // The page (site/index.html) and headers (site/_headers) live here; the compiled
 // JS/CSS, fonts and the few images it uses are copied from the repo root, so
 // there is a single source for them. Run `node ../build.mjs` first (the
@@ -20,8 +20,9 @@ const files = [
   'assets/webfonts/montserrat-500.ttf',
   'assets/webfonts/montserrat-600.ttf',
   'assets/webfonts/montserrat-700.ttf',
-  'images/logo-bg.png',
-  'images/logo-en.png',
+  'images/favicon.png',
+  'images/gdbop-logo-bg.png',
+  'images/gdbop-logo-en.png',
 ];
 
 rmSync(out, { recursive: true, force: true });
